@@ -8,6 +8,10 @@
         "VIDEO_GATEWAY_URL": "${VIDEO_GATEWAY_URL:-http://127.0.0.1:8080}",
         "API_KEY": "${API_KEY}"
       }
+    },
+    "wan22-hf-space": {
+      "type": "http",
+      "url": "https://zerogpu-aoti-wan2-2-fp8da-aoti-faster.hf.space/gradio_api/mcp/"
     }
   }
 }

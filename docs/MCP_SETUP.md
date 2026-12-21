@@ -42,6 +42,24 @@ the weights (`scripts/install_wan22.sh --deps --weights` on that machine), and
 jobs fail with `GENERATION BLOCKED — NO COMPATIBLE GPU WORKER` instead of
 returning a fake video.
 
+## Free Wan 2.2 via Hugging Face (`wan22-hf-space`)
+
+`.mcp.json` also registers the community Space
+[`zerogpu-aoti/wan2-2-fp8da-aoti-faster`](https://huggingface.co/spaces/zerogpu-aoti/wan2-2-fp8da-aoti-faster)
+(Wan 2.2 14B image-to-video, Lightning LoRA, fp8) through its Gradio MCP endpoint.
+One tool: `wan2_2_fp8da_aoti_faster_generate_video` (input image URL + prompt,
+~3.5 s clip by default, well below 4K).
+
+- It runs on Hugging Face ZeroGPU: free, but with a small daily GPU quota per
+  IP address, or per account when a token is sent. Shared cloud IPs are often
+  already over the anonymous quota ("You have exceeded your ZeroGPU runs limit").
+- For account quota, send a Hugging Face read token as
+  `"headers": {"X-HF-Authorization": "Bearer ${HF_TOKEN}"}` (the header
+  `gradio_client` uses). Never commit the token.
+- It is a community Space bypassing the gateway: no QC, no cost metrics, and
+  prompts and images go to a third party. Availability can change at any time.
+  Use it for drafts, not as production capacity.
+
 ## Cursor / other MCP clients
 
 Point the custom MCP command at `python -m mcp_server.server` with the env vars above.
