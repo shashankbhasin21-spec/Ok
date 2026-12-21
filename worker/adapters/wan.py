@@ -133,15 +133,19 @@ class WanAdapter(EngineAdapter):
 
         return self._generate_cli(req, model, cancel_flag)
 
-    def _size_arg(self, req: GenerateRequest, model: str) -> str:
-        w, h = self.parse_resolution(req.resolution, req.aspect_ratio)
-        # Wan expects width*height; TI2V docs use 1280*704 for 16:9-ish.
-        # For vertical social, request matching orientation at supported sizes.
-        if req.aspect_ratio == "9:16":
+    def _size_arg(self, req: GenerateRequest, model: str) -> str | None:
+        """Return a ``--size`` that upstream generate.py accepts, or None.
+
+        generate.py asserts ``size in SUPPORTED_SIZES[task]`` (wan/configs).
+        Wan 2.2 has portrait and landscape sizes only, no square, so 1:1 is
+        refused instead of crashing after the weights have loaded. 4:5 is
+        portrait; the stitcher pads each clip into the requested frame.
+        """
+        if req.aspect_ratio in ("9:16", "4:5"):
             return "704*1280" if "5B" in model else "720*1280"
-        if req.aspect_ratio == "1:1":
-            return "720*720"
-        return WAN_MODELS[model]["size_default"]
+        if req.aspect_ratio == "16:9":
+            return WAN_MODELS[model]["size_default"]
+        return None
 
     def _generate_cli(
         self,
@@ -150,6 +154,15 @@ class WanAdapter(EngineAdapter):
         cancel_flag: Callable[[], bool],
     ) -> GenerateResult:
         assert self.repo_path is not None
+        size = self._size_arg(req, model)
+        if size is None:
+            return GenerateResult(
+                ok=False,
+                error=f"Wan 2.2 has no {req.aspect_ratio} output size",
+                error_category="unsupported_aspect_ratio",
+                engine=self.name,
+                model=model,
+            )
         ckpt = self._ckpt_dir(model)
         if not ckpt.exists() or not any(ckpt.iterdir()):
             return GenerateResult(
@@ -174,7 +187,7 @@ class WanAdapter(EngineAdapter):
             "--task",
             task,
             "--size",
-            self._size_arg(req, model),
+            size,
             "--ckpt_dir",
             str(ckpt),
             "--prompt",

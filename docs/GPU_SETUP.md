@@ -22,9 +22,17 @@ pip install fastapi uvicorn pydantic pydantic-settings httpx pillow numpy imagei
 
 ## Clone official repos (optional but recommended)
 
+Wan 2.2, pinned to the commit the adapter was checked against:
+
+```bash
+scripts/install_wan22.sh                    # code only
+scripts/install_wan22.sh --deps --weights   # on the GPU box: torch/flash_attn + TI2V-5B weights
+```
+
+Others:
+
 ```bash
 mkdir -p third_party
-git clone https://github.com/Wan-Video/Wan2.2.git third_party/Wan2.2
 git clone https://github.com/Lightricks/LTX-Video.git third_party/LTX-Video
 git clone https://github.com/lllyasviel/FramePack.git third_party/FramePack
 ```
