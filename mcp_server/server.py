@@ -1,12 +1,15 @@
-"""MCP server / custom connector — calls the gateway, never duplicates inference."""
+"""MCP server / custom connector — calls the gateway, never duplicates inference.
+
+Standard library only, so an MCP client can start it with any python3.
+"""
 
 from __future__ import annotations
 
 import json
 import os
+import urllib.error
+import urllib.request
 from typing import Any
-
-import httpx
 
 GATEWAY_URL = os.environ.get("VIDEO_GATEWAY_URL", "http://127.0.0.1:8080").rstrip("/")
 API_KEY = os.environ.get("API_KEY", "")
@@ -19,18 +22,25 @@ def _headers() -> dict[str, str]:
     return h
 
 
+def _request(method: str, path: str, body: dict | None = None) -> Any:
+    data = json.dumps(body or {}).encode() if method == "POST" else None
+    req = urllib.request.Request(
+        f"{GATEWAY_URL}{path}", data=data, headers=_headers(), method=method
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=60.0) as resp:
+            return json.loads(resp.read() or b"null")
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", "replace")[:500]
+        raise RuntimeError(f"gateway {exc.code} on {method} {path}: {detail}") from None
+
+
 def _get(path: str) -> Any:
-    with httpx.Client(timeout=60.0) as client:
-        r = client.get(f"{GATEWAY_URL}{path}", headers=_headers())
-        r.raise_for_status()
-        return r.json()
+    return _request("GET", path)
 
 
 def _post(path: str, body: dict | None = None) -> Any:
-    with httpx.Client(timeout=60.0) as client:
-        r = client.post(f"{GATEWAY_URL}{path}", headers=_headers(), json=body or {})
-        r.raise_for_status()
-        return r.json()
+    return _request("POST", path, body)
 
 
 TOOLS = [
@@ -199,7 +209,12 @@ def run_stdio_mcp() -> None:
             continue
         method = msg.get("method")
         req_id = msg.get("id")
-        if method == "initialize":
+        if "id" not in msg:
+            # JSON-RPC notifications (initialized, cancelled, ...) get no reply.
+            continue
+        if method == "ping":
+            resp = {"jsonrpc": "2.0", "id": req_id, "result": {}}
+        elif method == "initialize":
             resp = {
                 "jsonrpc": "2.0",
                 "id": req_id,
@@ -237,8 +252,6 @@ def run_stdio_mcp() -> None:
                     "id": req_id,
                     "error": {"code": -32000, "message": str(exc)},
                 }
-        elif method == "notifications/initialized":
-            continue
         else:
             resp = {
                 "jsonrpc": "2.0",
